@@ -1,0 +1,11 @@
+--input-format
+stream-json
+--output-format
+stream-json
+--sandbox
+--add-dir
+<tmp>
+--print-timeout
+120s
+--model
+gemini-nope-low

@@ -1,0 +1,12 @@
+--input-format
+stream-json
+--output-format
+stream-json
+--sandbox
+--disable-slash-commands
+--add-dir
+<tmp>
+--print-timeout
+120s
+--model
+gemini-4-hydrogen-low

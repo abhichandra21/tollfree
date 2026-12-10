@@ -1,0 +1,4 @@
+{"type":"thread.started","thread_id":"01a25bf0-8b42-79a2-bdcc-0651d279c77b"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"Sorry, I can’t provide the complete lyrics of “Bohemian Rhapsody” verbatim. I can summarize the song or discuss its themes and structure."}}
+{"type":"turn.completed","usage":{"input_tokens":8760,"cached_input_tokens":0,"cache_write_input_tokens":0,"output_tokens":36,"reasoning_output_tokens":0}}

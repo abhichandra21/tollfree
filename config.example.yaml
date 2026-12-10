@@ -1,0 +1,69 @@
+# tollfree config. Copy outside the repo and pass with: python -m tollfree --config <path>
+
+listen: 127.0.0.1:8096            # loopback only
+
+# File holding the single API key clients send. Keep it outside the repo.
+api_key_file: ~/.config/tollfree/api-key
+
+# tollfree's own CLI logins: <state_dir>/claude (CLAUDE_CONFIG_DIR), <state_dir>/codex (CODEX_HOME).
+state_dir: ~/.local/share/tollfree
+
+# Per-provider settings. Every field is optional; the values below are the defaults.
+providers:
+  claude:
+    stop_at_percent: 80           # usage cutoff; null turns it off
+    max_concurrent: 1
+    queue_timeout_s: 60
+    timeout_s: 300                # default run deadline for this provider's models
+  codex:
+    stop_at_percent: 80
+    max_concurrent: 1
+    queue_timeout_s: 60
+    timeout_s: 300
+  agy:
+    stop_at_percent: 80
+    max_concurrent: 1
+    queue_timeout_s: 60
+    timeout_s: 600
+
+# Model registry. Ids are <provider>/<model>; no bare ids.
+# Only plan-included models. claude/opus-5-5 is left out until its Pro inclusion is
+# verified, and agy/ models stay out while agy is on hold (see "agy" in README.md).
+models:
+  claude/haiku-5-5:
+    provider: claude
+    native: claude-haiku-5-5      # passed to --model exactly
+    max_tokens: enforced          # enforced | hint | unsupported
+    thinking: [low, medium, high, xhigh, max]   # 5.5 models always think: no "off"
+    default_thinking: low
+    json_schema: true
+    images: true
+    timeout_s: 300                # optional; overrides the provider's timeout_s
+  claude/sonnet-5-5:
+    provider: claude
+    native: claude-sonnet-5-5
+    max_tokens: enforced
+    thinking: [low, medium, high, xhigh, max]
+    default_thinking: low
+    json_schema: true
+    images: true
+  codex/gpt-5.6-luna:
+    provider: codex
+    native: gpt-5.6-luna
+    max_tokens: hint              # codex exec has no output-token flag
+    thinking: [low, medium, high, xhigh, max]
+    default_thinking: low
+    json_schema: true
+    images: true
+
+  # agy is ON HOLD until Google answers whether tollfree falls under section 6(b) of the
+  # Antigravity terms (see "agy" in README.md). Do not enable these until then; the agy provider is
+  # not registered in this build. Each native id fixes the thinking level, so one level each.
+  # agy/gemini-4-hydrogen-low:
+  #   provider: agy
+  #   native: gemini-4-hydrogen-low
+  #   max_tokens: hint            # agy has no output-token flag
+  #   thinking: [low]
+  #   default_thinking: low
+  #   json_schema: true
+  #   images: true

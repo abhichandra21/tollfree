@@ -1,0 +1,17 @@
+# tollfree daily live smoke test, rendered by deploy/install.sh.
+# Started by tollfree-smoke.timer. It calls tollfree over HTTP, so it sees only the repo and config.
+[Unit]
+Description=tollfree live smoke test
+After=tollfree.service
+
+[Service]
+Type=oneshot
+User=@USER@
+Group=@GROUP@
+# "-": a missing key file still lets the runner start, log the problem and exit non-zero.
+EnvironmentFile=-@HOME@/.config/tollfree/pushover.env
+ExecStartPre=/bin/sh -c 'test "$$(findmnt -n -o FSTYPE -T @HOME@)" = tmpfs || { echo "tollfree: ProtectHome=tmpfs is not in effect; refusing to run without file-access limits" >&2; exit 1; }'
+ExecStart=@PYTHON@ -m tollfree.smoke --config @CONFIG@ --model claude/haiku-5-5 --model codex/gpt-5.6-luna
+ProtectHome=tmpfs
+PrivateTmp=yes
+BindReadOnlyPaths=@SMOKE_RO@

@@ -1,0 +1,12 @@
+# Daily tollfree smoke test. 10:00 Central keeps clear of Threshold's ingest
+# (07:00, 12:00, 17:00, up to an hour each) and Streamline's rebuild (Sunday 04:00).
+[Unit]
+Description=Daily tollfree live smoke test
+
+[Timer]
+OnCalendar=*-*-* 10:00:00 America/Chicago
+Persistent=true
+Unit=tollfree-smoke.service
+
+[Install]
+WantedBy=timers.target

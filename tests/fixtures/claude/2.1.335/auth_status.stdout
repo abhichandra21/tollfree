@@ -1,0 +1,17 @@
+{
+  "loggedIn": true,
+  "authMethod": "claude.ai",
+  "apiProvider": "firstParty",
+  "analyticsDisabled": false,
+  "projectsDirectory": "/home/user/.local/share/tollfree/claude/projects",
+  "configDirectory": "/home/user/.local/share/tollfree/claude",
+  "loginExpiresAt": "2027-01-05T20:52:39.675Z",
+  "consoleProfileSignInOffered": true,
+  "email": "user@example.com",
+  "orgId": "00000000-0000-0000-0000-000000000000",
+  "orgName": "Example Org",
+  "subscriptionType": "pro",
+  "storedClaudeAiLogin": true,
+  "planTier": "pro",
+  "storedLoginOrganizationUuid": "00000000-0000-0000-0000-000000000000"
+}

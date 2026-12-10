@@ -1,0 +1,1 @@
+{"event": "user", "message": {"role": "user", "content": "[image img_01.jpg]\n\nWhat single color fills this image? One word.\n\nThe images marked [image ...] above are files in the folder @WORK@, named img_01.jpg. Open and look at every one of them before answering. Do not use any other tool or file."}}

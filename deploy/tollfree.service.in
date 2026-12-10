@@ -1,0 +1,24 @@
+# tollfree, rendered by deploy/install.sh into /etc/systemd/system. Edit the template, not the copy.
+# A system unit running as the user who owns the CLI logins: only the system manager can apply the
+# file-access limits below. Every @NAME@ is filled in from the host at install time.
+[Unit]
+Description=tollfree: OpenAI- and Anthropic-shaped API served by the vendors' CLIs
+After=network.target
+
+[Service]
+Type=simple
+User=@USER@
+Group=@GROUP@
+# Refuse to run if the sandbox was not applied.
+ExecStartPre=/bin/sh -c 'test "$$(findmnt -n -o FSTYPE -T @HOME@)" = tmpfs || { echo "tollfree: ProtectHome=tmpfs is not in effect; refusing to run without file-access limits" >&2; exit 1; }'
+ExecStart=@PYTHON@ -m tollfree --config @CONFIG@
+Restart=on-failure
+RestartSec=5
+Environment=PATH=@PATH@
+ProtectHome=tmpfs
+PrivateTmp=yes
+BindReadOnlyPaths=@BIND_RO@
+BindPaths=@BIND_RW@
+
+[Install]
+WantedBy=multi-user.target

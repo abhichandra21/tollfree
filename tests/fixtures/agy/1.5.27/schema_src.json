@@ -1,0 +1,1 @@
+{"type": "object", "properties": {"mammal": {"type": "boolean"}, "reason": {"type": "string"}}, "required": ["mammal", "reason"], "additionalProperties": false}

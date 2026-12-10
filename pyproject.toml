@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tollfree"
+version = "0.1.0"
+description = "Use your own Claude or ChatGPT subscription from your own programs: a local OpenAI- and Anthropic-compatible API served by the official CLIs"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+keywords = ["claude-code", "codex", "openai-compatible", "anthropic", "llm", "self-hosted"]
+requires-python = ">=3.12"
+dependencies = [
+    "starlette>=1.10,<2",
+    "uvicorn>=0.56,<1",
+    "pyyaml>=6.0.4,<7",
+    "jsonschema>=4.26,<5",
+]
+
+[project.urls]
+Repository = "https://github.com/abhichandra21/tollfree"
+
+[project.scripts]
+tollfree = "tollfree.__main__:main"
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=9.2,<10",
+    "httpx>=0.29,<1",
+    "anyio>=4.16,<5",
+    "anthropic>=2.18,<3",
+    "openai>=3.66,<4",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

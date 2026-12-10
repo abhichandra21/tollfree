@@ -1,0 +1,13 @@
+--input-format
+stream-json
+--output-format
+stream-json
+--sandbox
+--add-dir
+<tmp>
+--print-timeout
+120s
+--model
+gemini-4-hydrogen-low
+--json-schema
+/home/user/tollfree-scratch-agy/schema_src.json
