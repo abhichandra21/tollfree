@@ -31,7 +31,7 @@ What it guarantees:
 - **Official CLIs only, unmodified.** tollfree never reads or forwards their login tokens and never sits between a CLI and its vendor.
 - **No substitution.** A request names one model, such as `claude/haiku-5-5`, and is served by that model or fails. No default model, no fallback, no switching provider.
 - **No paid usage.** The CLI gets an allowlisted environment, so no API key can reach it. Before a provider's first call, its login must be a subscription (`claude auth status`, `codex login status`); an API-key or cloud login gets 401 `logged_out` and nothing runs. A Claude call that reports overage use fails with 402 and blocks Claude until the window resets.
-- **A usage cutoff.** When a plan window reaches `stop_at_percent` (default 80), new requests get 429 until it resets, so some allowance is left for you.
+- **A usage cutoff.** When a plan window reaches `stop_at_percent` (default 80), new requests get 429 until it resets, so some allowance is left for you. A reading only comes with a call, so while blocked one request every 5 minutes goes through to take a fresh one; a plan reset by hand (claude.ai's "Reset for free") lifts the cutoff on that reading. An overage block lets nothing through.
 - **Loud, specific errors.** Every failure has its own status and type. Errors a retry would not fix carry `x-should-retry: false`, so the SDKs do not retry them and spend quota again.
 
 ## Calling it
@@ -234,6 +234,7 @@ To turn it on once Google has answered:
 
 - codex reports no model name, no plan usage and no refusals, so it has no model check and no usage cutoff. Its own connection retries cannot be turned off. ChatGPT also rate-limited it after about 20 quick calls.
 - The usage cutoff state and `/health`'s last success and last error are kept in memory; a restart clears them.
+- While the cutoff blocks, the one request every 5 minutes that takes a fresh reading is a real call and counts against the plan, even when the plan is still over the cutoff. A plan reset by hand is seen on the next such request, up to 5 minutes later, not at once. Claude has no usage command, so there is no reading without a call (agy has `agy usage --json`).
 - The subscription login check runs before a provider's first call and its good answer is kept until restart, so a login changed after that goes unseen by the check (`/v1/models` and `/health` still read it live).
 - One request runs per provider at a time by default, and a request that waits more than 60 seconds gets 503 `busy`. Long calls (Streamline's weekly build asks for up to 26,000 output tokens) will push parallel callers past that; raise `queue_timeout_s` or `max_concurrent` for batch jobs.
 - With `max_concurrent` above 1, the usage cutoff keeps the reading that arrived last. A slower call's older, lower reading can then lift a cutoff that a newer reading set, until the next call's reading sets it again.

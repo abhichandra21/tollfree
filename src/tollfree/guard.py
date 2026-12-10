@@ -24,6 +24,9 @@ from tollfree.errors import TollfreeError
 
 # While the one request that takes a reading is in flight, others get 503 busy with this hint.
 BUSY_RETRY_AFTER_S = 5
+# While a cutoff blocks, one request at most this often takes a fresh reading, because a reading
+# only arrives with a call: a plan reset by hand (claude.ai's "Reset for free") is otherwise unseen.
+RESERVE_PROBE_INTERVAL_S = 300
 
 
 @dataclass(frozen=True)
@@ -54,6 +57,7 @@ class _Scope:
     overage: bool = False
     overage_until: float | None = None  # None with overage=True: no reset time known, blocked until restart
     probing: bool = False
+    reserve_probe_at: float | None = None  # when the last probe while blocked by the cutoff started
 
 
 class Call:
@@ -113,6 +117,12 @@ class Guard:
                 extra=self._block_extra(scope),
             )
         if status == "usage_reserve":
+            last = max(s.reading.read_at, s.reserve_probe_at or 0)
+            if not s.probing and now - last >= RESERVE_PROBE_INTERVAL_S:
+                # Its reading lifts the block or keeps it; until then the others stay blocked.
+                s.probing = True
+                s.reserve_probe_at = now
+                return Call(self, scope, True)
             percent = max(w.percent for w in blocking)
             until = _latest_reset(blocking)
             raise TollfreeError(
