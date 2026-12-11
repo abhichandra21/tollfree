@@ -98,7 +98,7 @@ Behavior worth knowing:
 - **JSON-schema replies** are validated against the schema. A reply that does not match fails with 502 `schema_mismatch`; nothing is coerced or retried.
 - **Refusals** come back as normal replies in the API's own shape (Anthropic `stop_reason: refusal`, OpenAI `finish_reason: content_filter`).
 
-Response headers: `tollfree-request-id`, `tollfree-provider`, `tollfree-native-model`, `tollfree-ignored` when something was ignored, `tollfree-usage: unavailable` when token counts are missing (for example on a Claude call cut off at `max_tokens`; the body then shows 0 output tokens even though text came back), and on Claude `tollfree-upstream-requests` (1 normally, at most 2 on a call cut off at `max_tokens`).
+Response headers: `tollfree-request-id`, `tollfree-provider`, `tollfree-native-model`, `tollfree-ignored` when something was ignored, `tollfree-usage: unavailable` when token counts are missing (for example on a Claude call cut off at `max_tokens`; the body then shows 0 output tokens even though text came back), and on Claude `tollfree-upstream-requests` (1 normally, at most 2 on a call cut off at `max_tokens` or on a JSON-schema call where the model first wrote its reply as text and the CLI asked again).
 
 ### Errors
 

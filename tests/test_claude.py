@@ -169,6 +169,28 @@ async def test_json_schema_reply(fake_bin, tmp_path):
     assert result.stop == "end_turn"
     assert json.loads(result.text)["mammal"] is True
     assert json.loads(dict(zip(fake.argv(), fake.argv()[1:]))["--json-schema"]) == SCHEMA
+    # A reply written as text instead of a StructuredOutput call gets one CLI nudge, which needs a 2nd turn.
+    assert dict(zip(fake.argv(), fake.argv()[1:]))["--max-turns"] == "2"
+
+
+def test_nudged_json_schema_reply_returns_the_structured_output():
+    """DERIVED from a 2.1.345 run: generation 1 wrote the JSON as text, the CLI sent its
+    structured-output-enforce nudge, and generation 2 called StructuredOutput."""
+    answer = {"mammal": True, "reason": "fur"}
+    events = [
+        {"type": "system", "subtype": "init", "model": "claude-sonnet-5-5"},
+        {"type": "assistant", "message": {"id": "msg_1", "model": "claude-sonnet-5-5",
+                                          "content": [{"type": "text", "text": '{"mammal": true}'}]}},
+        {"type": "user", "isSynthetic": True, "message": {"role": "user", "content": [
+            {"type": "text", "text": "[structured-output-enforce] You MUST call the StructuredOutput tool to complete this request. Call this tool now."}]}},
+        {"type": "assistant", "message": {"id": "msg_2", "model": "claude-sonnet-5-5",
+                                          "content": [{"type": "tool_use", "name": "StructuredOutput", "input": answer}]}},
+        {"type": "result", "subtype": "success", "is_error": False, "stop_reason": "tool_use", "num_turns": 3,
+         "structured_output": answer, "usage": {"input_tokens": 4, "cache_read_input_tokens": 41788, "output_tokens": 2936}},
+    ]
+    result = parse_output(process.ProcessResult(0, "".join(json.dumps(e) + "\n" for e in events).encode(), b""))
+    assert (json.loads(result.text), result.stop) == (answer, "end_turn")
+    assert (result.input_tokens, result.output_tokens) == (41792, 2936)
 
 
 async def test_max_tokens_autoresume_is_cut_at_first_generation(fake_bin, tmp_path):
@@ -280,6 +302,19 @@ def test_result_errors_map_to_section_9(status, text, error_type):
     with pytest.raises(TollfreeError) as err:
         parse_output(_error_output(status, text))
     assert err.value.type == error_type
+
+
+def test_error_without_result_text_says_what_claude_reported():
+    """Seen on 2.1.345 when a schema reply ran out of turns: no result text and no API status, only
+    the subtype and errors fields."""
+    final = {"type": "result", "subtype": "error_max_turns", "is_error": True, "stop_reason": "end_turn",
+             "terminal_reason": "max_turns", "errors": ["Reached maximum number of turns (1)"]}
+    with pytest.raises(TollfreeError) as err:
+        parse_output(process.ProcessResult(1, (json.dumps(final) + "\n").encode(), b""))
+    assert err.value.type == "provider_error"
+    assert "error_max_turns" in err.value.message
+    assert "Reached maximum number of turns (1)" in err.value.message
+    assert "max_turns" in err.value.message and "end_turn" in err.value.message
 
 
 def test_plan_limit_carries_reset_time():

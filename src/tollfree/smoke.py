@@ -221,14 +221,14 @@ def _verify_openai(model: ModelEntry, reply: Reply) -> tuple[str | None, str]:
 
 
 def _upstream_problem(model: ModelEntry, check: str, reply: Reply) -> str | None:
-    """Claude must make exactly one upstream request, or at most 2 on the truncated max_tokens call.
-    Other providers cannot count theirs."""
+    """Claude must make exactly one upstream request, or at most 2 on the truncated max_tokens call
+    and on the json_schema call (the CLI nudges a reply written as text). Other providers cannot count theirs."""
     if model.provider != "claude":
         return None
     value = reply.headers.get("tollfree-upstream-requests", "")
     if not value.isdigit():
         return "no tollfree-upstream-requests header"
-    limit = 2 if check == "max_tokens" else 1
+    limit = 2 if check in ("max_tokens", "json_schema") else 1
     if not 1 <= int(value) <= limit:
         return f"{value} upstream requests, expected {'at most 2' if limit == 2 else 'exactly 1'}"
     return None

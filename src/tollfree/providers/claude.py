@@ -150,6 +150,9 @@ class ClaudeProvider:
                     "unsupported", f"{field}: too long for claude, which takes it as one argument of at most "
                     f"{process.MAX_ARG_BYTES} bytes", field=field,
                 )
+            # When the model writes the JSON as text instead of calling StructuredOutput, the CLI sends
+            # a "[structured-output-enforce]" nudge that needs a second turn (seen on 2.1.345).
+            argv[argv.index("--max-turns") + 1] = "2"
             argv += ["--json-schema", schema]
         return argv
 
@@ -312,7 +315,7 @@ def _input_tokens(usage: dict) -> int | None:
 
 def _result_error(final: dict, events: list[dict], ran: process.ProcessResult) -> TollfreeError:
     status = final.get("api_error_status")
-    message = str(final.get("result") or "claude reported an error")[:300]
+    message = str(final.get("result") or _reported(final))[:300]
     lowered = message.lower()
     if status in (401, 403) or "/login" in lowered or "not logged in" in lowered:
         return TollfreeError("logged_out", f"claude is not logged in: {message}", extra={"provider": "claude"})
@@ -323,6 +326,12 @@ def _result_error(final: dict, events: list[dict], ran: process.ProcessResult) -
     if isinstance(status, int) and (status >= 500 or status == 529):
         return TollfreeError("upstream_unavailable", f"Anthropic is unavailable: {message}", retry_after_s=30)
     return _provider_error(ran, message)
+
+
+def _reported(final: dict) -> str:
+    """For an error result with no result text: the fields that say what went wrong."""
+    fields = [f"{key} {final[key]!r}" for key in ("subtype", "errors", "terminal_reason", "stop_reason") if final.get(key)]
+    return "claude reported an error: " + ", ".join(fields) if fields else "claude reported an error"
 
 
 def _plan_limit(events: list[dict], message: str) -> TollfreeError:
