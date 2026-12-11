@@ -8,7 +8,9 @@ from pathlib import Path
 import pytest
 
 from tollfree.errors import TollfreeError
-from tollfree.guard import BUSY_RETRY_AFTER_S, Guard, UsageReading, Window, parse_claude_rate_limit
+from tollfree.guard import (
+    BUSY_RETRY_AFTER_S, RESERVE_PROBE_INTERVAL_S, Guard, UsageReading, Window, parse_claude_rate_limit,
+)
 
 FIXTURES = Path(__file__).parent / "fixtures" / "claude" / "2.1.335"
 T0 = 1_796_830_000.0  # 2026-12-09, before the fixture's reset times
@@ -73,14 +75,18 @@ def test_highest_window_counts_and_block_lasts_until_its_reset():
     assert error.extra["window"] == "seven_day"
     assert error.retry_after_s == 72 * 3600
     clock.now = T0 + 2 * HOUR  # the 5-hour window reset; the weekly one still blocks
-    assert error_of(guard).type == "usage_reserve"
+    with guard.admit("claude") as probe:  # the reading is old, so one request takes a fresh one
+        assert probe.probe
+        assert error_of(guard).type == "usage_reserve"
 
 
 def test_two_windows_over_threshold_block_until_the_later_reset():
     guard, clock = with_reading(reading(("five_hour", 85.0, T0 + HOUR), ("seven_day", 82.0, T0 + 5 * HOUR)))
     assert error_of(guard).retry_after_s == 5 * 3600
     clock.now = T0 + 2 * HOUR
-    assert error_of(guard).extra["window"] == "seven_day"
+    with guard.admit("claude") as probe:  # the reading is old, so one request takes a fresh one
+        assert probe.probe
+        assert error_of(guard).extra["window"] == "seven_day"
 
 
 def test_vendor_rounding_does_not_slip_under_threshold():
@@ -123,6 +129,53 @@ def test_probe_that_gets_no_reading_frees_the_slot_for_the_next_request():
             raise RuntimeError("the call failed")
     with guard.admit("claude") as call:
         assert call.probe
+
+
+# ---------------------------------------------------------------- probe while blocked
+
+
+def test_blocked_scope_lets_one_probe_through_each_interval_and_a_reset_plan_lifts_the_block():
+    guard, clock = with_reading(reading(("five_hour", 80.0, T0 + 5 * HOUR)))
+    clock.now = T0 + RESERVE_PROBE_INTERVAL_S - 1
+    assert error_of(guard).type == "usage_reserve"
+    clock.now = T0 + RESERVE_PROBE_INTERVAL_S
+    probe = guard.admit("claude")
+    assert probe.probe
+    assert error_of(guard).type == "usage_reserve"  # one probe at a time; the rest stay blocked
+    with probe:
+        probe.record(reading(("five_hour", 0.0, T0 + 5 * HOUR), at=clock.now))  # the plan was reset by hand
+    with guard.admit("claude") as call:
+        assert not call.probe
+
+
+def test_probe_still_over_the_cutoff_keeps_the_block_for_another_interval():
+    guard, clock = with_reading(reading(("five_hour", 80.0, T0 + 5 * HOUR)))
+    clock.now = T0 + RESERVE_PROBE_INTERVAL_S
+    with guard.admit("claude") as probe:
+        probe.record(reading(("five_hour", 82.0, T0 + 5 * HOUR), at=clock.now))
+    clock.now += RESERVE_PROBE_INTERVAL_S - 1
+    assert error_of(guard).type == "usage_reserve"
+    clock.now += 1
+    with guard.admit("claude") as call:
+        assert call.probe
+
+
+def test_probe_that_gets_no_reading_while_blocked_waits_a_full_interval():
+    guard, clock = with_reading(reading(("five_hour", 80.0, T0 + 5 * HOUR)))
+    clock.now = T0 + RESERVE_PROBE_INTERVAL_S
+    with guard.admit("claude") as probe:
+        probe.record(None)  # the CLI printed no rate_limit_event
+    assert error_of(guard).type == "usage_reserve"
+    clock.now += RESERVE_PROBE_INTERVAL_S
+    with guard.admit("claude") as call:
+        assert call.probe
+
+
+def test_billing_block_lets_no_probe_through():
+    guard, clock = make()
+    guard.record("claude", reading(("five_hour", 100.0, T0 + 5 * HOUR), overage=True))
+    clock.now = T0 + 10 * RESERVE_PROBE_INTERVAL_S
+    assert error_of(guard).type == "billing"
 
 
 # ---------------------------------------------------------------- unknown state at startup
