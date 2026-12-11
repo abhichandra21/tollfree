@@ -243,14 +243,25 @@ def test_missing_tollfree_ignored_header_fails_codex_max_tokens_only(srv, tmp_pa
     ("text", 2, "2 upstream requests, expected exactly 1"),
     ("openai_text", None, "no tollfree-upstream-requests header"),
     ("max_tokens", 3, "3 upstream requests, expected at most 2"),
+    ("json_schema", 3, "3 upstream requests, expected at most 2"),
 ])
 def test_claude_upstream_request_count_is_checked(srv, tmp_path, capsys, notified, check, upstream, reason):
     stop = "max_tokens" if check == "max_tokens" else "end_turn"
-    srv.provider = SmokeStub({(CLAUDE, check): Result(REPLY, "claude-haiku-5-5", stop, 10, 2, upstream)})
+    text = '{"mammal": true}' if check == "json_schema" else REPLY
+    srv.provider = SmokeStub({(CLAUDE, check): Result(text, "claude-haiku-5-5", stop, 10, 2, upstream)})
     code, lines = run_smoke(capsys, write_config(tmp_path, srv.port))
     assert code == 1
     assert [line.split(" - ")[0] for line in lines if line.startswith("FAIL")] == [f"FAIL {CLAUDE} {check}: {reason}"]
     assert notified == [f"{CLAUDE} {check}: {reason}"]
+
+
+def test_claude_json_schema_may_take_the_structured_output_nudge(srv, tmp_path, capsys, notified):
+    """A schema reply first written as text gets the CLI's nudge and a second model request."""
+    srv.provider = SmokeStub({(CLAUDE, "json_schema"): Result('{"mammal": true}', "claude-haiku-5-5", "end_turn", 10, 3, 2)})
+    code, lines = run_smoke(capsys, write_config(tmp_path, srv.port))
+    assert code == 0
+    assert verdicts(lines)[(CLAUDE, "json_schema")] == "PASS"
+    assert notified == []
 
 
 def test_several_failures_are_one_notification(srv, tmp_path, capsys, notified):
